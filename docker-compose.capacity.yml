@@ -1,0 +1,18 @@
+# Overlay: caps each service at the capacity proposal sized for a 1,000-person
+# pilot (see docs/HANDOFF.md "Capacity" section) so a load test actually proves
+# the proposed VM size holds, instead of running unconstrained on the dev host.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.capacity.yml up -d --build
+
+services:
+  mysql:
+    cpus: '1.0'
+    mem_limit: 1g
+
+  backend:
+    cpus: '0.5'
+    mem_limit: 512m
+
+  frontend:
+    cpus: '0.25'
+    mem_limit: 128m

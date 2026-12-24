@@ -199,6 +199,36 @@ any more; that lives entirely in the engine repo.
   whole process well after the burst ends; only a restart cleared it. If you
   add another list endpoint, give it the same `limit`/`offset` treatment
   from the start rather than bounding it later.
+- **The MySQL pool needs `allowPublicKeyRetrieval: true` (`src/db.ts`) to
+  survive a MySQL restart.** `caching_sha2_password`'s fast-auth cache lives
+  in mysqld's memory and is empty right after *any* mysqld restart (crash,
+  OOM-kill, routine maintenance). The next new connection then needs the
+  server's RSA key, and without this option (or TLS) mysql2 refuses that
+  handshake outright — every query fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`,
+  permanently, until the **backend** process is also restarted. This was found
+  by accident during capacity testing (restarting the containers to reset
+  cgroup CPU counters tripped it, producing a 0%-success run that looked like
+  a capacity failure but wasn't) — it is independent of load and would hit a
+  real deployment the first time MySQL ever restarts under the backend. Fine
+  as-is on the internal docker network here; a backend reaching MySQL over a
+  real network should use TLS (`ssl: {}`) instead of this flag.
+- **Capacity test (2026-12-24), 1,000-person pilot sizing (backend 0.5 vCPU/
+  512MB, MySQL 1 vCPU/1GB, nginx 0.25 vCPU/128MB — see the design-doc
+  capacity addendum):** mixed draft-autosave/submit/read load via
+  `autocannon`, ramped from the modeled peak up to ~200x. Zero HTTP errors at
+  any load level tested, including at offered load ~75x past the modeled 3x
+  safety margin — the backend queues under pressure rather than rejecting or
+  crashing. CPU (`cpu.stat` `nr_throttled`, not `docker stats`'s ambiguous
+  `%`) shows both backend and MySQL pinned at their cgroup quota once offered
+  load passes roughly 10x the modeled peak (~130 req/s); p99 submit latency
+  crosses from "fine" (≤180ms) to clearly user-visible (≥600ms) around 30-40x
+  the modeled peak (~400-500 req/s offered), and keeps climbing roughly
+  linearly (queueing, not failing) beyond that — p99 ~3.8s / max ~4.5s at
+  200x. Since this pilot's modeled peak is ~12 req/s and even a deliberately
+  generous 3x-stress figure is ~35 req/s, both sit far inside the comfortable
+  zone (≥10x headroom before CPU saturation, ≥30x before latency is
+  noticeable) — the proposed sizing is confirmed, with large margin, for this
+  population.
 
 ## 7. Open items (need a decision, not a blocker to keep building)
 
