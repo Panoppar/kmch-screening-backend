@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { requireLineUser } from '../auth/lineAuth';
 import { badRequest, notFound } from '../errors';
-import { scoreScreening } from '../engine';
+import { scoreScreening } from 'kmch-screening-engine';
 import { getScreeningForUser, insertScreening, listScreeningsForUser } from '../db/repo';
-import type { Pathway, ScreeningFormData, TargetedModule } from '../types/screening';
+import type { Pathway, ScreeningFormData, TargetedModule } from 'kmch-screening-engine';
 
 export const screeningsRouter = Router();
 

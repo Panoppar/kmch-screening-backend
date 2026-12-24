@@ -2,8 +2,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import { v4 as uuidv4 } from 'uuid';
 import { pool, withTransaction } from '../db';
 import { toSqlDateTime } from './sqlDate';
-import type { ScoreOutput } from '../engine';
-import type { Pathway, ScreeningFormData, TargetedModule } from '../types/screening';
+import type { ScoreOutput, Pathway, ScreeningFormData, TargetedModule } from 'kmch-screening-engine';
 
 export interface FlagRecord {
   flagId: string;

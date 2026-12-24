@@ -3,7 +3,7 @@ import { requireLineUser } from '../auth/lineAuth';
 import { requireInternalSecret } from '../auth/internalAuth';
 import { ApiError, badRequest, notFound } from '../errors';
 import { config } from '../config';
-import { BOOKABLE_PACKAGE_IDS } from '../engine';
+import { BOOKABLE_PACKAGE_IDS } from 'kmch-screening-engine';
 import { getScreeningByIdAnyUser } from '../db/repo';
 import { consumeBookingHandoff, createBookingHandoff, setBookingHandoffStatus } from '../db/bookingRepo';
 

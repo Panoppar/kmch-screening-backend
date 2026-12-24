@@ -1,8 +1,11 @@
 name: kmch-screening
 
-# Full-stack local test rig: brings up all 3 repos together (db + backend + frontend).
-# Expects kmch-screening-db and kmch-screening-frontend checked out as sibling
-# folders next to this repo (../kmch-screening-db, ../kmch-screening-frontend).
+# Full-stack local test rig: brings up db + backend + frontend together, plus
+# the shared kmch-screening-engine package both builds compile against.
+# Expects these checked out as sibling folders next to this repo:
+#   ../kmch-screening-db
+#   ../kmch-screening-frontend  (a checkout of the KMCH-Screening-PoC frontend branch)
+#   ../kmch-screening-engine
 # This file is for local integration testing only, not a deployment manifest.
 
 services:
@@ -35,7 +38,10 @@ services:
     restart: 'no'
 
   backend:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        engine-src: ../kmch-screening-engine
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,9 +67,15 @@ services:
   frontend:
     build:
       context: ../kmch-screening-frontend
+      additional_contexts:
+        engine-src: ../kmch-screening-engine
       args:
         VITE_API_BASE_URL: 'http://localhost:8090'
         VITE_USE_MOCK_API: 'false'
+        # Dev/test only: skips the LINE login gate and goes straight to the
+        # assessment form, sending a fixed dev bearer token the backend's own
+        # LINE_AUTH_DEV_BYPASS (above) accepts without a real LINE login.
+        VITE_SKIP_LINE_AUTH: 'true'
     depends_on:
       - backend
     ports:

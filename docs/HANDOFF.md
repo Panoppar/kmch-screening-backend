@@ -7,13 +7,14 @@ what's implemented, what's deliberately out of scope, and how to run/extend it.
 ## 1. What this is
 
 The backend for KMCH's proactive health screening **patient app** (opened via
-LINE/LIFF). It is one of three repositories:
+LINE/LIFF). It is one of four repositories:
 
 | Repo | Owns |
 | --- | --- |
-| `kmch-screening-frontend` | The patient-facing web app only |
+| `kmch-screening-frontend` | The patient-facing web app only (a branch of the original `KMCH-Screening-PoC` repo, not a separate repo) |
 | `kmch-screening-backend` (this repo) | The Screening API: scoring, auth, booking hand-off |
 | `kmch-screening-db` | The MySQL schema, versioned with golang-migrate migrations |
+| `kmch-screening-engine` | The scoring engine, rule data and shared types — depended on by both the frontend and this repo, see §5 |
 
 **The staff admin app and its endpoints have been cut from this project
 entirely** (separate decision from the original PoC proposal) — there is no
@@ -31,11 +32,6 @@ never rescored later, even if the rules change.
 
 ```
 src/
-  engine/           scoreScreening() — the single entry point used by routes
-  utils/, data/,
-  types/            the scoring rules themselves (C1–C10, SV1–SV12, red flags) —
-                    copied from the frontend's engine folder; see §5
-  api/caseConvert.ts  snake_case <-> camelCase, same code the frontend uses
   auth/
     lineAuth.ts     verifies the LINE ID token, sets req.lineUserId
     internalAuth.ts shared-secret guard for /internal/*
@@ -45,29 +41,36 @@ src/
     sqlDate.ts      ISO 8601 -> MySQL DATETIME literal (see §6, a real gotcha)
   config.ts         all deployment-specific values, from env vars
   server.ts         Express app, routes, error handling
-tests/
-  engine.test.ts    the engine's own reference tests (36 cases), run as-is
 docs/
   api/openapi.yaml  the API contract (patient + booking + internal only)
   HANDOFF.md        this file
 ```
 
+`scoreScreening()`, the rule tables (`utils/`, `data/`, `types/`) and
+`toCamel`/`toSnake` all come from the `kmch-screening-engine` package (a
+sibling-checkout `file:` dependency — see §5), not from anything in this
+repo's own `src/`.
+
 ## 3. Running it
 
 ### Standalone (just this backend, against a local MySQL you already have)
+
+Needs `kmch-screening-engine` checked out as a sibling folder (`../kmch-screening-engine`) first — see §5.
 
 ```bash
 cp .env.example .env   # edit DB_* to point at your MySQL
 npm install
 npm run dev             # tsx watch src/server.ts, http://localhost:8080
-npm test                # the engine's 36 reference cases
 ```
 
-### Full stack (all 3 repos together, for integration testing)
+### Full stack (all 4 repos together, for integration testing)
 
-Check out `kmch-screening-frontend`, `kmch-screening-backend` and
-`kmch-screening-db` as **sibling folders** (the compose file references the
-other two by relative path: `../kmch-screening-db`, `../kmch-screening-frontend`).
+Check out `kmch-screening-frontend`, `kmch-screening-backend`,
+`kmch-screening-db` and `kmch-screening-engine` as **sibling folders** (the
+compose file references the other three by relative path:
+`../kmch-screening-db`, `../kmch-screening-frontend`, `../kmch-screening-engine`).
+`kmch-screening-frontend` here means a checkout of the `KMCH-Screening-PoC`
+repo on the `feature/patient-app-only` branch, not a separate repo.
 
 ```bash
 cd kmch-screening-backend
@@ -90,11 +93,13 @@ in the migrations (idempotent: re-running when already applied prints
 data.
 
 In this `docker-compose.yml`, the patient app is built with
-`VITE_USE_MOCK_API=false` and `VITE_API_BASE_URL=http://localhost:8090`, and
-`LINE_AUTH_DEV_BYPASS=true` on the backend — so you're exercising the **real**
-API over HTTP, just with LINE's token verification swapped out for "trust the
-bearer token as the user id" (see §4). This is strictly for local/dev
-testing; never set `LINE_AUTH_DEV_BYPASS=true` anywhere real patients can
+`VITE_USE_MOCK_API=false`, `VITE_API_BASE_URL=http://localhost:8090` and
+`VITE_SKIP_LINE_AUTH=true` (skips the LIFF/LINE login screen entirely and
+sends a fixed dev bearer token, `docker-test-user-1`), and
+`LINE_AUTH_DEV_BYPASS=true` on the backend accepts that token as the user id
+directly — so you're exercising the **real** API over HTTP end to end,
+without needing a real LINE account or LIFF setup. Both flags are strictly
+for local/dev testing; neither must ever be set anywhere real patients can
 reach.
 
 ### Smoke-testing the API directly (what was used to verify this build)
@@ -138,28 +143,32 @@ the only one.
 
 There is no admin auth in this repo — see §1.
 
-## 5. The scoring engine is copied code, not reimplemented
+## 5. The scoring engine is a shared package, not a copy
 
-`src/engine/`, `src/utils/`, `src/data/`, `src/types/` here are the **same
-files** as in `kmch-screening-frontend` (minus a couple of frontend-only
-display helpers it doesn't need, like `toHealthStatus.ts` and
-`historySummary.ts`). This is intentional, not an oversight: the whole point
-of the engine being framework-free TypeScript is that the backend can run the
-literal same code the frontend was built and tested against, guaranteeing
-identical scoring.
+`scoreScreening()`, the rule tables and `ScreeningFormData`/`CarePlan` types
+live in **`kmch-screening-engine`**, a separate repo both this backend and
+the frontend depend on — not copied into either. This guarantees identical
+scoring instead of relying on two copies staying in sync by discipline.
 
-**Consequence:** if the screening rules change, the change has to be applied
-in both repos (or the two copies will drift and scores will disagree between
-whatever the frontend might compute for display vs. what this backend
-computes authoritatively). `tests/engine.test.ts` + its snapshot file is the
-regression guard for this repo's copy; it passed all 36 cases unmodified
-after the copy.
+It's wired in as a sibling-checkout `file:` dependency
+(`"kmch-screening-engine": "file:../kmch-screening-engine"` in
+`package.json`), not a normal npm install — see that repo's own README for
+why, and what to switch to once this needs to build somewhere that doesn't
+have all the repos checked out side by side (a real CI runner, a teammate's
+machine). The Dockerfile here has its own build stage
+(`engine-build`) that builds that sibling repo from source inside the image,
+fed by docker-compose.yml's `additional_contexts: engine-src`.
 
-A follow-up worth considering once this stabilizes: extract `engine/ utils/
-data/ types/` into their own small package (npm workspace, git submodule, or
-a private npm package) that both repos depend on, instead of a manual copy.
-Not done here to keep this round of changes to "split + containerize", not
-"also restructure the build".
+`engineConfig.showPrices` (from the package) is set once at backend startup
+in `src/server.ts`, from this backend's own `config.showPrices` — the engine
+can't read `process.env` itself since it also runs in the frontend's browser
+bundle, which reads `import.meta.env` instead. See the package's own README.
+
+**Consequence of the split:** a screening-rules change happens in
+`kmch-screening-engine` — review its `tests/engine.test.ts` snapshot diff
+as the actual change under review — then both this backend and the frontend
+pick it up by reinstalling. Neither repo's own tests cover the engine itself
+any more; that lives entirely in the engine repo.
 
 ## 6. Things worth knowing before extending this
 
@@ -189,4 +198,4 @@ Not done here to keep this round of changes to "split + containerize", not
 | `INTERNAL_API_SECRET` | Generate a real secret per environment; rotate it like any credential |
 | Prices (`SHOW_PRICES`) | Stays `false` until the hospital confirms package prices |
 | Red-flag routing destinations | `flag_routes` seeded with 2 placeholder rows; confirm real destinations with the hospital |
-| Only 2 red-flag codes exist | Matches the current clinical rules (`src/engine/redFlags.ts`); more may be added by whoever owns the IOC rules document |
+| Only 2 red-flag codes exist | Matches the current clinical rules (`kmch-screening-engine`'s `src/engine/redFlags.ts`); more may be added by whoever owns the IOC rules document |

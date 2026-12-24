@@ -2,11 +2,13 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import { config } from './config';
-import { toCamel, toSnake } from './api/caseConvert';
+import { engineConfig, toCamel, toSnake } from 'kmch-screening-engine';
 import { ApiError } from './errors';
 import { screeningsRouter } from './routes/screenings';
 import { draftRouter } from './routes/draft';
 import { bookingRouter, internalBookingRouter } from './routes/booking';
+
+engineConfig.showPrices = config.showPrices;
 
 const app = express();
 
