@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireLineUser } from '../auth/lineAuth';
 import { badRequest, notFound } from '../errors';
 import { scoreScreening } from 'kmch-screening-engine';
-import { getScreeningForUser, insertScreening, listScreeningsForUser } from '../db/repo';
+import { getScreeningForUser, insertScreening, listScreeningsForUser, SCREENING_LIST_DEFAULT_LIMIT } from '../db/repo';
 import type { Pathway, ScreeningFormData, TargetedModule } from 'kmch-screening-engine';
 
 export const screeningsRouter = Router();
@@ -58,7 +58,12 @@ screeningsRouter.post('/screenings', requireLineUser, async (req, res, next) => 
 
 screeningsRouter.get('/me/screenings', requireLineUser, async (req, res, next) => {
   try {
-    const items = await listScreeningsForUser(req.lineUserId!);
+    const limit = req.query.limit !== undefined ? Number(req.query.limit) : SCREENING_LIST_DEFAULT_LIMIT;
+    const offset = req.query.offset !== undefined ? Number(req.query.offset) : 0;
+    if (!Number.isFinite(limit) || !Number.isFinite(offset)) {
+      throw badRequest('limit and offset must be numbers');
+    }
+    const items = await listScreeningsForUser(req.lineUserId!, { limit, offset });
     res.json({ items });
   } catch (err) {
     next(err);

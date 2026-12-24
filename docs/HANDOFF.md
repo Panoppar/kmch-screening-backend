@@ -188,6 +188,17 @@ any more; that lives entirely in the engine repo.
 - Backend-language choice (Node/TypeScript) was made specifically so the
   engine could be reused unmodified — see §5 before considering a rewrite in
   another language.
+- **`GET /me/screenings` is paginated (`limit`, default 50, clamped to 100
+  server-side; `offset`) — this was found the hard way.** A load test
+  (`autocannon`, 50 concurrent connections) against a user with ~4,000
+  screenings timed out every single request: the old query was an unbounded
+  `SELECT *` plus two more queries each with one `?` placeholder per
+  screening id. Worse, the backend kept working through the backlog for
+  30+ seconds after the load test's own clients had given up — there's no
+  per-request cancellation, so a burst of expensive requests degrades the
+  whole process well after the burst ends; only a restart cleared it. If you
+  add another list endpoint, give it the same `limit`/`offset` treatment
+  from the start rather than bounding it later.
 
 ## 7. Open items (need a decision, not a blocker to keep building)
 

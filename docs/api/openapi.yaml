@@ -56,8 +56,16 @@ paths:
   /me/screenings:
     get:
       tags: [patient]
-      summary: Screenings of the signed-in LINE user (any order; the app sorts newest first)
+      summary: Screenings of the signed-in LINE user, newest first, paginated
       security: [{ lineIdToken: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 100 }
+          description: Capped server-side at 100 regardless of what's requested.
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
       responses:
         '200':
           description: OK

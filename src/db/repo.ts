@@ -190,10 +190,22 @@ async function packagesFor(screeningIds: string[]): Promise<Record<string, strin
   return out;
 }
 
-export async function listScreeningsForUser(lineUserId: string): Promise<ScreeningRecord[]> {
-  const [rows] = await pool.query<any[]>(`SELECT * FROM screenings WHERE line_user_id = ? ORDER BY submitted_at DESC`, [
-    lineUserId,
-  ]);
+export const SCREENING_LIST_DEFAULT_LIMIT = 50;
+/** Hard ceiling regardless of what a caller asks for - a single SELECT * with no bound
+ * here is what let one user's history page take the whole API down under load (see
+ * docs/HANDOFF.md). */
+export const SCREENING_LIST_MAX_LIMIT = 100;
+
+export async function listScreeningsForUser(
+  lineUserId: string,
+  { limit = SCREENING_LIST_DEFAULT_LIMIT, offset = 0 }: { limit?: number; offset?: number } = {},
+): Promise<ScreeningRecord[]> {
+  const boundedLimit = Math.min(Math.max(1, limit), SCREENING_LIST_MAX_LIMIT);
+  const boundedOffset = Math.max(0, offset);
+  const [rows] = await pool.query<any[]>(
+    `SELECT * FROM screenings WHERE line_user_id = ? ORDER BY submitted_at DESC LIMIT ? OFFSET ?`,
+    [lineUserId, boundedLimit, boundedOffset],
+  );
   const ids = (rows as any[]).map((r) => r.screening_id);
   const [flags, packages] = await Promise.all([flagsFor(ids), packagesFor(ids)]);
   return (rows as any[]).map((r) => ({ ...rowToRecord(r, flags[r.screening_id] ?? []), recommendedPackageCodes: packages[r.screening_id] ?? [] }));
