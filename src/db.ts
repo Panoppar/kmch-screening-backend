@@ -11,6 +11,15 @@ export const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   dateStrings: false,
+  // mysql 8's caching_sha2_password keeps a fast-auth cache in memory on the
+  // server; it is empty after any mysqld restart (crash, OOM, maintenance),
+  // and the next new connection then needs the server's RSA key to send the
+  // password safely without TLS. Without this, that handshake is refused and
+  // every connection the pool tries to open after a MySQL restart fails with
+  // PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED, permanently, until the backend itself
+  // restarts. Safe on this trusted docker-internal network; a deployment
+  // reachable over a real network should use TLS (`ssl: {}`) instead.
+  allowPublicKeyRetrieval: true,
 });
 
 export async function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
