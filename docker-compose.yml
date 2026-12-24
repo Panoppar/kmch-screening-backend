@@ -1,0 +1,74 @@
+name: kmch-screening
+
+# Full-stack local test rig: brings up all 3 repos together (db + backend + frontend).
+# Expects kmch-screening-db and kmch-screening-frontend checked out as sibling
+# folders next to this repo (../kmch-screening-db, ../kmch-screening-frontend).
+# This file is for local integration testing only, not a deployment manifest.
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kmch_screening
+      MYSQL_USER: kmch
+      MYSQL_PASSWORD: kmch
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - '3306:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-proot']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ../kmch-screening-db/migrations:/migrations:ro
+    command: ['-path', '/migrations', '-database', 'mysql://kmch:kmch@tcp(mysql:3306)/kmch_screening', 'up']
+    restart: 'no'
+
+  backend:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PORT: 8080
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: kmch
+      DB_PASSWORD: kmch
+      DB_NAME: kmch_screening
+      # Dev/test only: accepts any bearer token as the line_user_id, no real LINE call.
+      LINE_AUTH_DEV_BYPASS: 'true'
+      BOOKING_SYSTEM_URL: 'http://localhost:8080/_fake-booking-system'
+      INTERNAL_API_SECRET: 'local-test-secret'
+      CORS_ORIGIN: 'http://localhost:8081'
+      SHOW_PRICES: 'false'
+    ports:
+      - '8090:8080'
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../kmch-screening-frontend
+      args:
+        VITE_API_BASE_URL: 'http://localhost:8090'
+        VITE_USE_MOCK_API: 'false'
+    depends_on:
+      - backend
+    ports:
+      - '8081:80'
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
