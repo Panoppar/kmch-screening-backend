@@ -157,6 +157,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /satisfaction:
+    post:
+      tags: [satisfaction]
+      summary: Record an anonymous satisfaction survey response
+      description: |
+        Public: reached by a QR code posted in the hospital, not the LINE app.
+        No auth, no patient identity recorded on purpose - this is anonymous.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SatisfactionRequest' }
+      responses:
+        '204': { description: Recorded }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
   /internal/booking-handoffs/{token}:
     get:
       tags: [internal]
@@ -252,6 +268,14 @@ components:
         arrival_route: { type: string, nullable: true, enum: [self, employer] }
         employer_name: { type: string, nullable: true, description: Required when arrival_route = employer }
         answers: { $ref: '#/components/schemas/Answers' }
+
+    SatisfactionRequest:
+      type: object
+      required: [overall_score, will_return, will_recommend]
+      properties:
+        overall_score: { type: integer, minimum: 1, maximum: 5 }
+        will_return: { type: boolean }
+        will_recommend: { type: boolean }
 
     Flag:
       type: object

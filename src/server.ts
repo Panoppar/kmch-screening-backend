@@ -7,6 +7,7 @@ import { ApiError } from './errors';
 import { screeningsRouter } from './routes/screenings';
 import { draftRouter } from './routes/draft';
 import { bookingRouter, internalBookingRouter } from './routes/booking';
+import { satisfactionRouter } from './routes/satisfaction';
 
 engineConfig.showPrices = config.showPrices;
 
@@ -33,6 +34,7 @@ app.use(screeningsRouter);
 app.use(draftRouter);
 app.use(bookingRouter);
 app.use(internalBookingRouter);
+app.use(satisfactionRouter);
 
 app.use((req, res) => {
   res.status(404).json({ error: { code: 'not_found', message: `No route for ${req.method} ${req.path}` } });
