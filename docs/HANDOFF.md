@@ -11,7 +11,7 @@ LINE/LIFF). It is one of four repositories:
 
 | Repo | Owns |
 | --- | --- |
-| `kmch-screening-frontend` | The patient-facing web app only (a branch of the original `KMCH-Screening-PoC` repo, not a separate repo) |
+| `kmch-screening-frontend` | The patient-facing web app only (its own repo, kmch-screening-frontend (renamed from KMCH-Screening-PoC)) |
 | `kmch-screening-backend` (this repo) | The Screening API: scoring, auth, booking hand-off |
 | `kmch-screening-db` | The MySQL schema, versioned with golang-migrate migrations |
 | `kmch-screening-engine` | The scoring engine, rule data and shared types — depended on by both the frontend and this repo, see §5 |
