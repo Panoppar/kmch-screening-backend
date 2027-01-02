@@ -32,7 +32,8 @@ services:
       LINE_AUTH_DEV_BYPASS: 'true'
       BOOKING_SYSTEM_URL: 'http://localhost:8080/_fake-booking-system'
       INTERNAL_API_SECRET: 'local-test-secret'
-      CORS_ORIGIN: 'http://localhost:8081'
+      # direct, and through VM_Hardening's Caddy in dev mode
+      CORS_ORIGIN: 'http://localhost:8081,https://screening.kmch.localhost'
       SHOW_PRICES: 'false'
       SATISFACTION_RATE_LIMIT: ${SATISFACTION_RATE_LIMIT:-30}
     ports:
@@ -44,7 +45,8 @@ services:
       context: ../kmch-screening-frontend
       dockerfile: Dockerfile.dev
       args:
-        VITE_API_BASE_URL: 'http://localhost:8090'
+        # DEV_API_BASE_URL=https://screening-api.kmch.localhost to use the app through Caddy
+        VITE_API_BASE_URL: ${DEV_API_BASE_URL:-http://localhost:8090}
         VITE_SKIP_LINE_AUTH: 'true'
     depends_on:
       - backend
