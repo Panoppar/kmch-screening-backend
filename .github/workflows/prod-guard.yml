@@ -23,15 +23,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: kmch-screening-backend
-      - uses: actions/checkout@v4
-        with:
-          repository: Panoppar/kmch-screening-engine
-          path: kmch-screening-engine
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-        working-directory: kmch-screening-engine
       - run: npm ci && npm run build
         working-directory: kmch-screening-backend
       - name: production start-up refuses the LINE bypass

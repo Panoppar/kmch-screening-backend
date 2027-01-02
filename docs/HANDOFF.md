@@ -55,7 +55,7 @@ repo's own `src/`.
 
 ### Standalone (just this backend, against a local MySQL you already have)
 
-Needs `kmch-screening-engine` checked out as a sibling folder (`../kmch-screening-engine`) first — see §5.
+The scoring engine installs from a pinned GitHub tag with `npm install` — see §5.
 
 ```bash
 cp .env.example .env   # edit DB_* to point at your MySQL
@@ -65,9 +65,9 @@ npm run dev             # tsx watch src/server.ts, http://localhost:8080
 
 ### Full stack (all 4 repos together)
 
-Check out `kmch-screening-frontend`, `kmch-screening-backend`,
-`kmch-screening-db` and `kmch-screening-engine` as **sibling folders**; the
-compose files reference the other three by relative path. The database and
+Check out `kmch-screening-frontend`, `kmch-screening-backend` and
+`kmch-screening-db` as **sibling folders**; the compose files reference the
+other two by relative path (the engine comes from a GitHub tag, §5). The database and
 its migrations are included from `../kmch-screening-db/docker-compose.yml`,
 so there is one definition of it.
 
@@ -145,14 +145,17 @@ live in **`kmch-screening-engine`**, a separate repo both this backend and
 the frontend depend on — not copied into either. This guarantees identical
 scoring instead of relying on two copies staying in sync by discipline.
 
-It's wired in as a sibling-checkout `file:` dependency
-(`"kmch-screening-engine": "file:../kmch-screening-engine"` in
-`package.json`), not a normal npm install — see that repo's own README for
-why, and what to switch to once this needs to build somewhere that doesn't
-have all the repos checked out side by side (a real CI runner, a teammate's
-machine). The Dockerfile here has its own build stage
-(`engine-build`) that builds that sibling repo from source inside the image,
-fed by docker-compose.yml's `additional_contexts: engine-src`.
+It's installed from a **pinned git tag** on GitHub
+(`"kmch-screening-engine": "github:Panoppar/kmch-screening-engine#v0.1.0"` in
+`package.json`; the lockfile pins the tag's commit). npm fetches it and runs
+its `prepare` build, so Docker builds and CI need nothing checked out next to
+this repo. `.npmrc` allows git dependencies for direct dependencies only
+(`allow-git=root`, needed by npm 12), and `allowScripts` in `package.json`
+approves only the engine's build script, at that commit.
+
+The frontend must use the same tag: bump both together (see the engine's
+README, "Versioning"). To try an unreleased engine change locally,
+`npm install ../kmch-screening-engine` and don't commit that change.
 
 `engineConfig.showPrices` (from the package) is set once at backend startup
 in `src/server.ts`, from this backend's own `config.showPrices` — the engine
