@@ -1,0 +1,57 @@
+name: kmch-screening
+
+# DEV BRANCH ONLY: local integration-test stack. Never deploy it.
+# LINE login is skipped end to end (app built with VITE_SKIP_LINE_AUTH=true in
+# devstack mode, API with LINE_AUTH_DEV_BYPASS=true) and passwords are fixed.
+# Needs sibling checkouts: ../kmch-screening-db, ../kmch-screening-engine and
+# ../kmch-screening-frontend on its dev branch (for Dockerfile.dev).
+#   docker compose -f docker-compose.dev.yml up -d --build
+
+include:
+  - path: ../kmch-screening-db/docker-compose.yml
+    env_file: dev/db.env
+
+services:
+  backend:
+    build:
+      context: .
+      additional_contexts:
+        engine-src: ../kmch-screening-engine
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: development
+      PORT: 8080
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: kmch
+      DB_PASSWORD: kmch
+      DB_NAME: kmch_screening
+      # Accepts any bearer token as the line_user_id, no call to LINE.
+      LINE_AUTH_DEV_BYPASS: 'true'
+      BOOKING_SYSTEM_URL: 'http://localhost:8080/_fake-booking-system'
+      INTERNAL_API_SECRET: 'local-test-secret'
+      CORS_ORIGIN: 'http://localhost:8081'
+      SHOW_PRICES: 'false'
+      SATISFACTION_RATE_LIMIT: ${SATISFACTION_RATE_LIMIT:-30}
+    ports:
+      - '8090:8080'
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../kmch-screening-frontend
+      dockerfile: Dockerfile.dev
+      additional_contexts:
+        engine-src: ../kmch-screening-engine
+      args:
+        VITE_API_BASE_URL: 'http://localhost:8090'
+        VITE_SKIP_LINE_AUTH: 'true'
+    depends_on:
+      - backend
+    ports:
+      - '8081:80'
+    restart: unless-stopped
