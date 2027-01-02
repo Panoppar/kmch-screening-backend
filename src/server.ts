@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
-import { config } from './config';
+import { assertProductionSafe, config } from './config';
 import { engineConfig, toCamel, toSnake } from 'kmch-screening-engine';
 import { ApiError } from './errors';
 import { screeningsRouter } from './routes/screenings';
@@ -9,9 +9,11 @@ import { draftRouter } from './routes/draft';
 import { bookingRouter, internalBookingRouter } from './routes/booking';
 import { satisfactionRouter } from './routes/satisfaction';
 
+assertProductionSafe();
 engineConfig.showPrices = config.showPrices;
 
 const app = express();
+app.set('trust proxy', config.trustProxy);
 
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '2mb' }));

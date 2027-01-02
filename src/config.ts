@@ -6,16 +6,28 @@ function required(name: string, fallback?: string): string {
   return v;
 }
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 export const config = {
+  isProduction,
   port: Number(process.env.PORT ?? 8080),
 
   db: {
     host: required('DB_HOST', 'localhost'),
     port: Number(process.env.DB_PORT ?? 3306),
     user: required('DB_USER', 'kmch'),
-    password: required('DB_PASSWORD', 'kmch'),
+    // No default password in production (the Docker image sets NODE_ENV=production).
+    password: required('DB_PASSWORD', isProduction ? undefined : 'kmch'),
     database: required('DB_NAME', 'kmch_screening'),
   },
+
+  /** Express 'trust proxy': how many reverse proxies (e.g. the HTTPS proxy) sit in front.
+   * Rate limiting uses the client IP they report. 0 = connected directly. */
+  trustProxy: Number(process.env.TRUST_PROXY ?? 0),
+
+  /** POST /satisfaction is public (QR code, no login): requests allowed per client IP
+   * per 10 minutes. Patients on the hospital Wi-Fi may share one public IP, so keep it generous. */
+  satisfactionRateLimit: Number(process.env.SATISFACTION_RATE_LIMIT ?? 30),
 
   /** LINE Login channel id used to verify ID tokens (POST https://api.line.me/oauth2/v2.1/verify). */
   lineChannelId: process.env.LINE_CHANNEL_ID ?? '',
@@ -37,3 +49,22 @@ export const config = {
    * only fills in a package's price once the hospital has confirmed it. */
   showPrices: process.env.SHOW_PRICES === 'true',
 };
+
+const PLACEHOLDER_SECRETS = new Set(['', 'change-me', 'local-test-secret']);
+
+/**
+ * Refuses to start a production process (NODE_ENV=production, as in the Docker
+ * image) with a development setting. Development stacks set NODE_ENV=development.
+ */
+export function assertProductionSafe(): void {
+  if (!config.isProduction) return;
+  const problems: string[] = [];
+  if (config.lineAuthDevBypass) problems.push('LINE_AUTH_DEV_BYPASS must be false');
+  if (!config.lineChannelId) problems.push('LINE_CHANNEL_ID must be set');
+  if (PLACEHOLDER_SECRETS.has(config.internalApiSecret)) problems.push('INTERNAL_API_SECRET must be a real secret');
+  if (config.corsOrigin.trim() === '*' || !config.corsOrigin.trim()) problems.push('CORS_ORIGIN must be the patient app origin, not *');
+  if (!config.bookingSystemUrl) problems.push('BOOKING_SYSTEM_URL must be set');
+  if (problems.length) {
+    throw new Error(`Refusing to start in production: ${problems.join('; ')}. (Development stacks set NODE_ENV=development.)`);
+  }
+}

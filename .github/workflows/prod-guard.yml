@@ -1,0 +1,41 @@
+# main must stay deployment-ready: the test stack lives on the dev branch.
+name: prod-guard
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  no-dev-only-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bad=0
+          for p in dev docker-compose.dev.yml; do
+            [ -e "$p" ] && { echo "::error::$p is dev-branch only"; bad=1; }
+          done
+          if grep -nE "LINE_AUTH_DEV_BYPASS: *'?true|VITE_SKIP_LINE_AUTH|PASSWORD:-" docker-compose*.yml; then echo "::error::dev settings in a main compose file"; bad=1; fi
+          exit $bad
+  build-and-refuse-dev-settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kmch-screening-backend
+      - uses: actions/checkout@v4
+        with:
+          repository: Panoppar/kmch-screening-engine
+          path: kmch-screening-engine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+        working-directory: kmch-screening-engine
+      - run: npm ci && npm run build
+        working-directory: kmch-screening-backend
+      - name: production start-up refuses the LINE bypass
+        working-directory: kmch-screening-backend
+        run: |
+          out=$(NODE_ENV=production LINE_AUTH_DEV_BYPASS=true DB_PASSWORD=x timeout 10 node dist/server.js 2>&1) && { echo "::error::started with dev settings"; exit 1; }
+          echo "$out" | grep -q "Refusing to start in production"

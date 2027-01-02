@@ -22,8 +22,25 @@ how to run it alone or as a full stack with `kmch-screening-frontend`,
 ```bash
 npm install
 npm run dev          # http://localhost:8080, needs a reachable MySQL (see kmch-screening-db)
-docker compose up -d --build   # full stack: db + backend + frontend + engine, see docs/HANDOFF.md
+cp .env.example .env && docker compose up -d --build   # production stack, see docs/HANDOFF.md
 ```
+
+### Branches: main is production, dev has the test stack
+
+- `main` is deployment-ready. `docker-compose.yml` is the production stack
+  (database from `kmch-screening-db`, API, patient app), every setting from
+  `.env`, ports on 127.0.0.1 behind the HTTPS proxy. The API refuses to start
+  with `NODE_ENV=production` and a development setting (LINE bypass,
+  placeholder secret, `CORS_ORIGIN=*`, no LINE channel). `POST /satisfaction`
+  is rate-limited per client IP (`SATISFACTION_RATE_LIMIT`, default 30 per
+  10 minutes). `docker-compose.capacity.yml` caps each service at the proven
+  1,000-person pilot size.
+- `dev` is `main` plus `docker-compose.dev.yml`: the local test stack with
+  LINE skipped and fixed passwords (needs `kmch-screening-frontend` on its
+  dev branch). See `dev/README.md` there.
+- Work goes to `main` (feature branch → pull request); `main` is merged into
+  `dev`, never the other way. A check on `main` fails if dev-only files or
+  the LINE bypass appear there.
 
 <!-- kmch-stack-repos:start -->
 ## Related repositories

@@ -63,44 +63,39 @@ npm install
 npm run dev             # tsx watch src/server.ts, http://localhost:8080
 ```
 
-### Full stack (all 4 repos together, for integration testing)
+### Full stack (all 4 repos together)
 
 Check out `kmch-screening-frontend`, `kmch-screening-backend`,
-`kmch-screening-db` and `kmch-screening-engine` as **sibling folders** (the
-compose file references the other three by relative path:
-`../kmch-screening-db`, `../kmch-screening-frontend`, `../kmch-screening-engine`).
-`kmch-screening-frontend` here means a checkout of the `KMCH-Screening-PoC`
-repo on the `feature/patient-app-only` branch, not a separate repo.
+`kmch-screening-db` and `kmch-screening-engine` as **sibling folders**; the
+compose files reference the other three by relative path. The database and
+its migrations are included from `../kmch-screening-db/docker-compose.yml`,
+so there is one definition of it.
+
+**Production (main):**
 
 ```bash
 cd kmch-screening-backend
+cp .env.example .env     # fill in every value
 docker compose up -d --build
-# mysql  -> localhost:3306
-# backend (Screening API) -> http://localhost:8090
-# frontend (patient app)  -> http://localhost:8081
+# add -f docker-compose.yml -f docker-compose.capacity.yml for the pilot sizing caps
 ```
 
-This brings up, in order: MySQL → `migrate` (runs every migration from
-`kmch-screening-db/migrations`, then exits) → the backend → the frontend.
+Everything binds to 127.0.0.1 (API 8090, patient app 8081, MySQL 3306); the
+HTTPS reverse proxy publishes them. The API refuses to start with a
+development setting (see `assertProductionSafe` in `src/config.ts`).
 
-**Known first-boot quirk:** on a brand-new MySQL volume, the `migrate`
-container can race MySQL's internal restart during initialization and fail
-with "connection refused" even though the healthcheck already reports
-`healthy`. If that happens once on a fresh `docker compose up`, just
-`docker compose up -d migrate` again — it's a one-off timing issue, not a bug
-in the migrations (idempotent: re-running when already applied prints
-`no change` and exits 0). This has not shown up on a volume that already has
-data.
+**Local test stack (dev branch):** `docker compose -f docker-compose.dev.yml
+up -d --build`, with `kmch-screening-frontend` checked out on its `dev`
+branch. It builds the patient app with `VITE_SKIP_LINE_AUTH=true` (skips the
+LIFF/LINE login and sends the fixed token `docker-test-user-1`) and runs the
+API with `LINE_AUTH_DEV_BYPASS=true`, which accepts that token as the user
+id, so you exercise the **real** API end to end without a LINE account.
+Neither switch exists in a production build or start-up.
 
-In this `docker-compose.yml`, the patient app is built with
-`VITE_USE_MOCK_API=false`, `VITE_API_BASE_URL=http://localhost:8090` and
-`VITE_SKIP_LINE_AUTH=true` (skips the LIFF/LINE login screen entirely and
-sends a fixed dev bearer token, `docker-test-user-1`), and
-`LINE_AUTH_DEV_BYPASS=true` on the backend accepts that token as the user id
-directly — so you're exercising the **real** API over HTTP end to end,
-without needing a real LINE account or LIFF setup. Both flags are strictly
-for local/dev testing; neither must ever be set anywhere real patients can
-reach.
+Both bring up, in order: MySQL → `migrate` (every migration from
+`kmch-screening-db/migrations`, then exits) → the API → the patient app. The
+old first-boot race (migrate hitting MySQL's temporary init server) is fixed
+in kmch-screening-db: its health check now uses TCP.
 
 ### Smoke-testing the API directly (what was used to verify this build)
 

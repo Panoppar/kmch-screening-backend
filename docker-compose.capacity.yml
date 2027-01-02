@@ -1,8 +1,9 @@
 # Overlay: caps each service at the capacity proposal sized for a 1,000-person
-# pilot (see docs/HANDOFF.md "Capacity" section) so a load test actually proves
-# the proposed VM size holds, instead of running unconstrained on the dev host.
+# pilot (see docs/HANDOFF.md "Capacity test"). Use it in production to hold the
+# stack to the proven VM size, and for load tests so they prove that size holds.
 #
-# Usage: docker compose -f docker-compose.yml -f docker-compose.capacity.yml up -d --build
+# Production:  docker compose -f docker-compose.yml -f docker-compose.capacity.yml up -d --build
+# Load test (dev branch): docker compose -f docker-compose.dev.yml -f docker-compose.capacity.yml up -d --build
 
 services:
   mysql:

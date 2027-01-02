@@ -1,42 +1,19 @@
 name: kmch-screening
 
-# Full-stack local test rig: brings up db + backend + frontend together, plus
-# the shared kmch-screening-engine package both builds compile against.
-# Expects these checked out as sibling folders next to this repo:
-#   ../kmch-screening-db
-#   ../kmch-screening-frontend  (a checkout of the KMCH-Screening-PoC frontend branch)
-#   ../kmch-screening-engine
-# This file is for local integration testing only, not a deployment manifest.
+# Production stack: database (from kmch-screening-db) + Screening API + patient app.
+# Every setting comes from .env (see .env.example); compose stops with a message if
+# a required one is missing. Both web ports listen on 127.0.0.1 only: put the HTTPS
+# reverse proxy in front of them. Needs sibling checkouts on main:
+#   ../kmch-screening-db  ../kmch-screening-frontend  ../kmch-screening-engine
+# Development/test stack (LINE skipped, fixed passwords): docker-compose.dev.yml on
+# the dev branch. Sizing caps: add -f docker-compose.capacity.yml.
+
+include:
+  # The one definition of the screening database and its migrations.
+  - path: ../kmch-screening-db/docker-compose.yml
+    env_file: .env
 
 services:
-  mysql:
-    image: mysql:8.4
-    restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: kmch_screening
-      MYSQL_USER: kmch
-      MYSQL_PASSWORD: kmch
-      MYSQL_ROOT_PASSWORD: root
-    ports:
-      - '3306:3306'
-    volumes:
-      - mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-proot']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  migrate:
-    image: migrate/migrate:v4.18.1
-    depends_on:
-      mysql:
-        condition: service_healthy
-    volumes:
-      - ../kmch-screening-db/migrations:/migrations:ro
-    command: ['-path', '/migrations', '-database', 'mysql://kmch:kmch@tcp(mysql:3306)/kmch_screening', 'up']
-    restart: 'no'
-
   backend:
     build:
       context: .
@@ -48,20 +25,23 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      NODE_ENV: production
       PORT: 8080
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_USER: kmch
-      DB_PASSWORD: kmch
-      DB_NAME: kmch_screening
-      # Dev/test only: accepts any bearer token as the line_user_id, no real LINE call.
-      LINE_AUTH_DEV_BYPASS: 'true'
-      BOOKING_SYSTEM_URL: 'http://localhost:8080/_fake-booking-system'
-      INTERNAL_API_SECRET: 'local-test-secret'
-      CORS_ORIGIN: 'http://localhost:8081'
-      SHOW_PRICES: 'false'
+      DB_USER: ${DB_USER:-kmch}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:-kmch_screening}
+      LINE_CHANNEL_ID: ${LINE_CHANNEL_ID:?set LINE_CHANNEL_ID in .env}
+      LINE_AUTH_DEV_BYPASS: 'false'
+      BOOKING_SYSTEM_URL: ${BOOKING_SYSTEM_URL:?set BOOKING_SYSTEM_URL in .env}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN in .env}
+      SHOW_PRICES: ${SHOW_PRICES:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      SATISFACTION_RATE_LIMIT: ${SATISFACTION_RATE_LIMIT:-30}
     ports:
-      - '8090:8080'
+      - '127.0.0.1:${API_HOST_PORT:-8090}:8080'
     restart: unless-stopped
 
   frontend:
@@ -70,17 +50,12 @@ services:
       additional_contexts:
         engine-src: ../kmch-screening-engine
       args:
-        VITE_API_BASE_URL: 'http://localhost:8090'
-        VITE_USE_MOCK_API: 'false'
-        # Dev/test only: skips the LINE login gate and goes straight to the
-        # assessment form, sending a fixed dev bearer token the backend's own
-        # LINE_AUTH_DEV_BYPASS (above) accepts without a real LINE login.
-        VITE_SKIP_LINE_AUTH: 'true'
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set VITE_API_BASE_URL in .env}
+        VITE_LIFF_ID: ${VITE_LIFF_ID:?set VITE_LIFF_ID in .env}
+        VITE_LINE_OA_URL: ${VITE_LINE_OA_URL:-}
+        VITE_SHOW_PRICES: ${SHOW_PRICES:-false}
     depends_on:
       - backend
     ports:
-      - '8081:80'
+      - '127.0.0.1:${APP_HOST_PORT:-8081}:80'
     restart: unless-stopped
-
-volumes:
-  mysql-data:
