@@ -1,0 +1,9 @@
+# Weekly npm updates. This includes kmch-screening-engine: a new vX.Y.Z tag
+# there opens a pull request here; merge it together with the same bump in
+# the other app (backend and frontend must use the same engine tag).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
