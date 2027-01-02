@@ -11,8 +11,10 @@ results, and hands off package bookings to a separate booking system.
 The staff admin app has been removed from this project — this backend serves
 the patient app and the booking-system integration only.
 
-Needs `../kmch-screening-engine` checked out as a sibling folder (see its own
-README — it's not an npm-registry package).
+The scoring engine is installed from a pinned tag on GitHub
+(`github:Panoppar/kmch-screening-engine#v0.1.0` in `package.json`); nothing else
+needs to be checked out for it. To move to a new engine version, change the tag
+(Dependabot opens that pull request) and release the frontend with the same tag.
 
 See **[`docs/HANDOFF.md`](docs/HANDOFF.md)** for the full write-up (structure,
 how to run it alone or as a full stack with `kmch-screening-frontend`,

@@ -4,7 +4,8 @@ name: kmch-screening
 # Every setting comes from .env (see .env.example); compose stops with a message if
 # a required one is missing. Both web ports listen on 127.0.0.1 only: put the HTTPS
 # reverse proxy in front of them. Needs sibling checkouts on main:
-#   ../kmch-screening-db  ../kmch-screening-frontend  ../kmch-screening-engine
+#   ../kmch-screening-db  ../kmch-screening-frontend
+# (the scoring engine comes from a pinned GitHub tag, see package.json).
 # Development/test stack (LINE skipped, fixed passwords): docker-compose.dev.yml on
 # the dev branch. Sizing caps: add -f docker-compose.capacity.yml.
 
@@ -17,8 +18,6 @@ services:
   backend:
     build:
       context: .
-      additional_contexts:
-        engine-src: ../kmch-screening-engine
     depends_on:
       mysql:
         condition: service_healthy
@@ -47,8 +46,6 @@ services:
   frontend:
     build:
       context: ../kmch-screening-frontend
-      additional_contexts:
-        engine-src: ../kmch-screening-engine
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set VITE_API_BASE_URL in .env}
         VITE_LIFF_ID: ${VITE_LIFF_ID:?set VITE_LIFF_ID in .env}
