@@ -15,7 +15,7 @@ engineConfig.showPrices = config.showPrices;
 const app = express();
 app.set('trust proxy', config.trustProxy);
 
-app.use(cors({ origin: config.corsOrigin }));
+app.use(cors({ origin: config.corsOrigins.length === 1 ? config.corsOrigins[0] : config.corsOrigins }));
 app.use(express.json({ limit: '2mb' }));
 
 // Wire contract: every request/response body is snake_case (docs/api/openapi.yaml);

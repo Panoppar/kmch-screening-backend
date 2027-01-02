@@ -43,7 +43,8 @@ export const config = {
   internalApiSecret: process.env.INTERNAL_API_SECRET ?? '',
 
   /** CORS origin(s) allowed to call this API (the patient app's URL). */
-  corsOrigin: process.env.CORS_ORIGIN ?? '*',
+  // One origin, or several separated by commas (e.g. dev: direct and through Caddy).
+  corsOrigins: (process.env.CORS_ORIGIN ?? '*').split(',').map((o) => o.trim()).filter(Boolean),
 
   /** Shared with the frontend's own VITE_SHOW_PRICES: the engine (carePlanDisplay)
    * only fills in a package's price once the hospital has confirmed it. */
@@ -62,7 +63,7 @@ export function assertProductionSafe(): void {
   if (config.lineAuthDevBypass) problems.push('LINE_AUTH_DEV_BYPASS must be false');
   if (!config.lineChannelId) problems.push('LINE_CHANNEL_ID must be set');
   if (PLACEHOLDER_SECRETS.has(config.internalApiSecret)) problems.push('INTERNAL_API_SECRET must be a real secret');
-  if (config.corsOrigin.trim() === '*' || !config.corsOrigin.trim()) problems.push('CORS_ORIGIN must be the patient app origin, not *');
+  if (config.corsOrigins.length === 0 || config.corsOrigins.includes('*')) problems.push('CORS_ORIGIN must be the patient app origin, not *');
   if (!config.bookingSystemUrl) problems.push('BOOKING_SYSTEM_URL must be set');
   if (problems.length) {
     throw new Error(`Refusing to start in production: ${problems.join('; ')}. (Development stacks set NODE_ENV=development.)`);
